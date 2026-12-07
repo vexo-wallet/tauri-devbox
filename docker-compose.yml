@@ -1,0 +1,47 @@
+# Linux GUI sandbox for a Tauri 2 app: Xvfb + XFCE + KasmVNC (linuxserver/webtop).
+# Normally driven through devbox.sh, which exports DEVBOX_REPO and friends.
+# By hand: DEVBOX_REPO=/abs/path/to/your/project docker compose up -d
+services:
+  devbox:
+    image: lscr.io/linuxserver/webtop:ubuntu-xfce
+    container_name: ${DEVBOX_CONTAINER:-tauri-devbox}
+    security_opt:
+      - seccomp:unconfined
+      # AppArmor's docker-default profile denies the mount calls `bwrap` makes
+      # ("Failed to make / slave"). On Ubuntu 25.x gdk-pixbuf ships no PNG
+      # loader of its own: every PNG goes through glycin, which runs inside
+      # bwrap, so without this any GTK dialog that needs an icon aborts the
+      # process on a `Gtk:ERROR ... ensure_surface_for_gicon` assertion
+      # (the native save/open dialog does).
+      - apparmor:unconfined
+    environment:
+      - PUID=${DEVBOX_PUID:-1000}
+      - PGID=${DEVBOX_PGID:-1000}
+      - TZ=${TZ:-Etc/UTC}
+      - TITLE=${DEVBOX_TITLE:-Tauri Devbox}
+      - SUBFOLDER=/
+      - KEYBOARD=en-us-qwerty
+    volumes:
+      # The project is mounted at the SAME absolute path as on the host, so
+      # Vite, workspace links and Cargo target dirs all agree.
+      - ${DEVBOX_REPO:?set DEVBOX_REPO to the absolute path of your Tauri project}:${DEVBOX_REPO}:rw
+      # These scripts, read-only, so `docker exec` can run bootstrap.sh / run-tauri.sh.
+      - ${DEVBOX_SCRIPTS_DIR:-.}:/opt/tauri-devbox:ro
+      # Persist the container user's HOME (nvm, cargo, caches, app data).
+      - home:/config
+    ports:
+      # Bound to loopback by default: KasmVNC has no password. To reach the
+      # box from another machine set DEVBOX_BIND=0.0.0.0 (and put it behind a
+      # VPN such as Tailscale, or set CUSTOM_USER / PASSWORD on the service).
+      #   http://localhost:3300   KasmVNC, plain HTTP, only from the host
+      #   https://<host>:3301     KasmVNC over a self-signed certificate
+      - "${DEVBOX_BIND:-127.0.0.1}:${DEVBOX_VNC_HTTP_PORT:-3300}:3000"
+      - "${DEVBOX_BIND:-127.0.0.1}:${DEVBOX_VNC_HTTPS_PORT:-3301}:3001"
+      # Vite / Tauri dev server and its HMR websocket.
+      - "${DEVBOX_BIND:-127.0.0.1}:${DEVBOX_DEV_PORT:-1420}:${DEVBOX_DEV_PORT:-1420}"
+      - "${DEVBOX_BIND:-127.0.0.1}:${DEVBOX_HMR_PORT:-1421}:${DEVBOX_HMR_PORT:-1421}"
+    shm_size: "2gb"
+    restart: unless-stopped
+
+volumes:
+  home:

@@ -1,0 +1,10 @@
+# Optional override: NVIDIA GPU passthrough via CDI, so Xvfb + WebKit2GTK get
+# real GLX/EGL acceleration instead of llvmpipe only. Needs
+# `nvidia-container-toolkit` and a CDI spec:
+#   sudo nvidia-ctk cdi generate --output=/var/run/cdi/nvidia.yaml
+# Use it with DEVBOX_NVIDIA=1 devbox.sh up, or
+#   docker compose -f docker-compose.yml -f docker-compose.nvidia.yml up -d
+services:
+  devbox:
+    devices:
+      - nvidia.com/gpu=all
