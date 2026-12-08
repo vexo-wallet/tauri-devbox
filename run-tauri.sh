@@ -47,10 +47,10 @@ pick_dbus() {
   for sock in /tmp/dbus-*; do
     [ -S "$sock" ] || continue
     addr="unix:path=$sock"
-    if DBUS_SESSION_BUS_ADDRESS="$addr" \
+    if grep -q "boolean true" < <(DBUS_SESSION_BUS_ADDRESS="$addr" \
        timeout 2 dbus-send --session --print-reply --dest=org.freedesktop.DBus \
                  /org/freedesktop/DBus org.freedesktop.DBus.NameHasOwner \
-                 string:org.freedesktop.secrets 2>/dev/null | grep -q "boolean true"; then
+                 string:org.freedesktop.secrets 2>/dev/null); then
       echo "$addr"
       return 0
     fi

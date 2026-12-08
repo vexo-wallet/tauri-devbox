@@ -89,7 +89,7 @@ cexec() {
 }
 
 ensure_running() {
-  if ! docker ps --format '{{.Names}}' | grep -qx "$CONTAINER_NAME"; then
+  if ! grep -qx "$CONTAINER_NAME" < <(docker ps --format '{{.Names}}'); then
     fail "container $CONTAINER_NAME is not running. Try: bash $0 up"
   fi
 }
